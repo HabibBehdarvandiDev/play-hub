@@ -1,0 +1,1181 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model announcements {
+  id                Bytes                            @id @db.Binary(16)
+  title             String                           @db.VarChar(200)
+  slug              String?                          @unique(map: "slug") @db.VarChar(200)
+  content           String                           @db.Text
+  announcement_type announcements_announcement_type? @default(info)
+  priority          announcements_priority?          @default(medium)
+  is_active         Boolean?                         @default(true)
+  is_public         Boolean?                         @default(true)
+  target_roles      Json?
+  start_date        DateTime?                        @db.DateTime(0)
+  end_date          DateTime?                        @db.DateTime(0)
+  image_s3_key      String?                          @db.VarChar(255)
+  author_id         Bytes?                           @db.Binary(16)
+  view_count        Int?                             @default(0) @db.UnsignedInt
+  created_at        DateTime?                        @default(now()) @db.DateTime(0)
+  updated_at        DateTime?                        @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?                        @db.DateTime(0)
+  users             users?                           @relation(fields: [author_id], references: [id], onUpdate: NoAction, map: "announcements_ibfk_1")
+
+  @@index([author_id], map: "author_id")
+  @@index([is_active, announcement_type, start_date], map: "idx_active_type")
+  @@index([start_date, end_date], map: "idx_date_range")
+  @@index([is_public, priority, end_date], map: "idx_public_priority")
+}
+
+model api_access_tokens {
+  id                                        Bytes                         @id @db.Binary(16)
+  token_hash                                String                        @unique(map: "token_hash") @db.VarChar(255)
+  name                                      String                        @db.VarChar(150)
+  description                               String?                       @db.Text
+  user_id                                   Bytes?                        @db.Binary(16)
+  role_id                                   Bytes?                        @db.Binary(16)
+  scopes                                    Json?
+  expires_at                                DateTime?                     @db.DateTime(0)
+  last_used_at                              DateTime?                     @db.DateTime(0)
+  revoked_at                                DateTime?                     @db.DateTime(0)
+  revoked_reason                            String?                       @db.VarChar(255)
+  is_active                                 Boolean?                      @default(true)
+  token_type                                api_access_tokens_token_type? @default(personal)
+  created_by                                Bytes?                        @db.Binary(16)
+  created_at                                DateTime?                     @default(now()) @db.DateTime(0)
+  updated_at                                DateTime?                     @default(now()) @db.DateTime(0)
+  deleted_at                                DateTime?                     @db.DateTime(0)
+  users_api_access_tokens_user_idTousers    users?                        @relation("api_access_tokens_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "api_access_tokens_ibfk_1")
+  roles                                     roles?                        @relation(fields: [role_id], references: [id], onUpdate: NoAction, map: "api_access_tokens_ibfk_2")
+  users_api_access_tokens_created_byTousers users?                        @relation("api_access_tokens_created_byTousers", fields: [created_by], references: [id], onUpdate: NoAction, map: "api_access_tokens_ibfk_3")
+
+  @@index([created_by], map: "created_by")
+  @@index([expires_at, is_active], map: "idx_expires")
+  @@index([token_hash], map: "idx_token_hash")
+  @@index([token_type, is_active], map: "idx_type_active")
+  @@index([user_id, is_active, revoked_at], map: "idx_user_active")
+  @@index([role_id], map: "role_id")
+}
+
+model audit_logs {
+  id              Bytes                @id @db.Binary(16)
+  user_id         Bytes?               @db.Binary(16)
+  action_type     String               @db.VarChar(100)
+  entity_type     String?              @db.VarChar(50)
+  entity_id       Bytes?               @db.Binary(16)
+  old_value       Json?
+  new_value       Json?
+  changes_summary String?              @db.Text
+  ip_address      String?              @db.VarChar(45)
+  user_agent      String?              @db.Text
+  reason          String?              @db.VarChar(255)
+  severity        audit_logs_severity? @default(info)
+  created_at      DateTime?            @default(now()) @db.DateTime(0)
+
+  @@index([action_type, created_at(sort: Desc)], map: "idx_action_time")
+  @@index([severity, created_at(sort: Desc)], map: "idx_critical")
+  @@index([entity_type, entity_id, created_at(sort: Desc)], map: "idx_entity_time")
+  @@index([user_id, action_type, created_at(sort: Desc)], map: "idx_user_action")
+}
+
+model game_reviews {
+  id                                     Bytes                @id @db.Binary(16)
+  game_id                                Bytes                @db.Binary(16)
+  user_id                                Bytes                @db.Binary(16)
+  play_session_id                        Bytes?               @db.Binary(16)
+  rating                                 Int                  @db.UnsignedTinyInt
+  review_text                            String?              @db.Text
+  is_helpful_count                       Int?                 @default(0) @db.UnsignedInt
+  is_reported                            Boolean?             @default(false)
+  status                                 game_reviews_status? @default(pending)
+  moderated_by                           Bytes?               @db.Binary(16)
+  moderation_notes                       String?              @db.Text
+  created_at                             DateTime?            @default(now()) @db.DateTime(0)
+  updated_at                             DateTime?            @default(now()) @db.DateTime(0)
+  deleted_at                             DateTime?            @db.DateTime(0)
+  games                                  games                @relation(fields: [game_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "game_reviews_ibfk_1")
+  users_game_reviews_user_idTousers      users                @relation("game_reviews_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "game_reviews_ibfk_2")
+  play_sessions                          play_sessions?       @relation(fields: [play_session_id], references: [id], onUpdate: NoAction, map: "game_reviews_ibfk_3")
+  users_game_reviews_moderated_byTousers users?               @relation("game_reviews_moderated_byTousers", fields: [moderated_by], references: [id], onUpdate: NoAction, map: "game_reviews_ibfk_4")
+
+  @@unique([user_id, game_id, play_session_id], map: "uk_user_game_session")
+  @@index([game_id, status], map: "idx_game_pending")
+  @@index([game_id, rating(sort: Desc)], map: "idx_game_rating")
+  @@index([user_id, created_at(sort: Desc)], map: "idx_user_reviews")
+  @@index([moderated_by], map: "moderated_by")
+  @@index([play_session_id], map: "play_session_id")
+}
+
+model games {
+  id                            Bytes             @id @db.Binary(16)
+  title                         String            @db.VarChar(150)
+  slug                          String            @unique(map: "slug") @db.VarChar(150)
+  description                   String?           @db.Text
+  genre                         String?           @db.VarChar(80)
+  developer                     String?           @db.VarChar(100)
+  publisher                     String?           @db.VarChar(100)
+  release_year                  Int?              @db.SmallInt
+  cover_image_s3_key            String?           @db.VarChar(255)
+  is_active                     Boolean?          @default(true)
+  average_play_duration_minutes Int?              @db.UnsignedInt
+  created_at                    DateTime?         @default(now()) @db.DateTime(0)
+  updated_at                    DateTime?         @default(now()) @db.DateTime(0)
+  deleted_at                    DateTime?         @db.DateTime(0)
+  game_reviews                  game_reviews[]
+  pc_metrics_logs               pc_metrics_logs[]
+  play_sessions                 play_sessions[]
+  tournaments                   tournaments[]
+
+  @@index([genre], map: "idx_genre")
+  @@index([slug], map: "idx_slug")
+  @@index([title], map: "idx_title")
+}
+
+model loyalty_levels {
+  id                  Bytes                 @id @db.Binary(16)
+  name                String                @unique(map: "name") @db.VarChar(100)
+  description         String?               @db.TinyText
+  min_points          Int                   @default(0) @db.UnsignedInt
+  max_points          Int?                  @db.UnsignedInt
+  multiplier          Decimal?              @default(1.00) @db.Decimal(4, 2)
+  perks               Json?
+  is_active           Boolean?              @default(true)
+  created_at          DateTime?             @default(now()) @db.DateTime(0)
+  updated_at          DateTime?             @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?             @db.DateTime(0)
+  user_loyalty_points user_loyalty_points[]
+
+  @@index([min_points, max_points], map: "idx_points_range")
+}
+
+model loyalty_transactions {
+  id                                           Bytes                                 @id @db.Binary(16)
+  user_id                                      Bytes                                 @db.Binary(16)
+  points_change                                Int
+  transaction_type                             loyalty_transactions_transaction_type
+  related_entity_type                          String?                               @db.VarChar(50)
+  related_entity_id                            Bytes?                                @db.Binary(16)
+  description                                  String?                               @db.VarChar(255)
+  points_before                                Int?                                  @db.UnsignedInt
+  created_at                                   DateTime?                             @default(now()) @db.DateTime(0)
+  created_by                                   Bytes?                                @db.Binary(16)
+  users_loyalty_transactions_user_idTousers    users                                 @relation("loyalty_transactions_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "loyalty_transactions_ibfk_1")
+  users_loyalty_transactions_created_byTousers users?                                @relation("loyalty_transactions_created_byTousers", fields: [created_by], references: [id], onUpdate: NoAction, map: "loyalty_transactions_ibfk_2")
+
+  @@index([created_by, created_at(sort: Desc)], map: "idx_created_by_time")
+  @@index([transaction_type, points_change], map: "idx_type_points")
+  @@index([user_id, created_at(sort: Desc)], map: "idx_user_time")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model pc_bookings {
+  id                    Bytes                   @id @db.Binary(16)
+  pc_id                 Bytes                   @db.Binary(16)
+  user_id               Bytes                   @db.Binary(16)
+  start_time            DateTime                @db.DateTime(0)
+  end_time              DateTime                @db.DateTime(0)
+  status                pc_bookings_status?     @default(booked)
+  applied_hourly_rate   Decimal?                @db.Decimal(10, 2)
+  created_at            DateTime?               @default(now()) @db.DateTime(0)
+  updated_at            DateTime?               @default(now()) @db.DateTime(0)
+  deleted_at            DateTime?               @db.DateTime(0)
+  pcs                   pcs                     @relation(fields: [pc_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "pc_bookings_ibfk_1")
+  users                 users                   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "pc_bookings_ibfk_2")
+  play_session_payments play_session_payments[]
+  play_sessions         play_sessions[]
+
+  @@index([pc_id, start_time, end_time], map: "idx_pc_time")
+  @@index([status, pc_id, start_time], map: "idx_status_pc_time")
+  @@index([user_id, start_time, end_time], map: "idx_user_time")
+}
+
+model pc_config_price_history {
+  id             Bytes      @id @db.Binary(16)
+  config_id      Bytes      @db.Binary(16)
+  hourly_rate    Decimal    @db.Decimal(10, 2)
+  currency       String?    @default("IRR") @db.VarChar(10)
+  effective_from DateTime   @db.DateTime(0)
+  effective_to   DateTime?  @db.DateTime(0)
+  changed_by     Bytes?     @db.Binary(16)
+  change_reason  String?    @db.VarChar(255)
+  notes          String?    @db.Text
+  created_at     DateTime?  @default(now()) @db.DateTime(0)
+  updated_at     DateTime?  @default(now()) @db.DateTime(0)
+  pc_configs     pc_configs @relation(fields: [config_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pc_config_price_history_ibfk_1")
+  users          users?     @relation(fields: [changed_by], references: [id], onUpdate: NoAction, map: "pc_config_price_history_ibfk_2")
+
+  @@unique([config_id, effective_from], map: "uk_config_effective")
+  @@index([changed_by], map: "changed_by")
+  @@index([config_id, effective_to], map: "idx_active_rate")
+  @@index([config_id, effective_from(sort: Desc)], map: "idx_config_time")
+}
+
+model pc_configs {
+  id                      Bytes                     @id @db.Binary(16)
+  name                    String                    @db.VarChar(100)
+  slug                    String?                   @unique(map: "slug") @db.VarChar(100)
+  description             String?                   @db.Text
+  cpu_model               String?                   @db.VarChar(100)
+  gpu_model               String?                   @db.VarChar(100)
+  ram_gb                  Int?                      @db.UnsignedSmallInt
+  storage_details         String?                   @db.VarChar(100)
+  monitor_details         String?                   @db.VarChar(150)
+  other_specs             Json?
+  hourly_rate             Decimal                   @default(0.00) @db.Decimal(10, 2)
+  currency                String?                   @default("IRR") @db.VarChar(10)
+  is_premium              Boolean?                  @default(false)
+  is_active               Boolean?                  @default(true)
+  created_at              DateTime?                 @default(now()) @db.DateTime(0)
+  updated_at              DateTime?                 @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?                 @db.DateTime(0)
+  pc_config_price_history pc_config_price_history[]
+  pcs                     pcs[]
+
+  @@index([name, is_active], map: "idx_name_active")
+  @@index([hourly_rate], map: "idx_rate")
+}
+
+model pc_inventory_items {
+  id                        Bytes                       @id @db.Binary(16)
+  name                      String                      @db.VarChar(150)
+  category                  pc_inventory_items_category
+  model_number              String?                     @db.VarChar(100)
+  serial_number             String?                     @db.VarChar(100)
+  quantity_available        Int?                        @default(0) @db.UnsignedInt
+  quantity_total            Int?                        @default(0) @db.UnsignedInt
+  min_stock_threshold       Int?                        @default(1) @db.UnsignedInt
+  purchase_price            Decimal?                    @db.Decimal(15, 2)
+  supplier                  String?                     @db.VarChar(150)
+  purchase_date             DateTime?                   @db.Date
+  warranty_end              DateTime?                   @db.Date
+  status                    pc_inventory_items_status?  @default(available)
+  location                  String?                     @db.VarChar(100)
+  notes                     String?                     @db.Text
+  created_at                DateTime?                   @default(now()) @db.DateTime(0)
+  updated_at                DateTime?                   @default(now()) @db.DateTime(0)
+  deleted_at                DateTime?                   @db.DateTime(0)
+  pc_maintenance_parts_used pc_maintenance_parts_used[]
+
+  @@index([category, status], map: "idx_category_status")
+  @@index([quantity_available, min_stock_threshold], map: "idx_low_stock")
+}
+
+model pc_maintenance_logs {
+  id                        Bytes                                @id @db.Binary(16)
+  pc_id                     Bytes                                @db.Binary(16)
+  reported_by               Bytes?                               @db.Binary(16)
+  maintenance_type          pc_maintenance_logs_maintenance_type
+  description               String                               @db.Text
+  status                    pc_maintenance_logs_status?          @default(open)
+  priority                  pc_maintenance_logs_priority?        @default(medium)
+  scheduled_date            DateTime?                            @db.DateTime(0)
+  completed_date            DateTime?                            @db.DateTime(0)
+  parts_used                String?                              @db.Text
+  cost_amount               Decimal?                             @default(0.00) @db.Decimal(15, 2)
+  cost_currency             String?                              @default("IRR") @db.VarChar(10)
+  notes                     String?                              @db.Text
+  attachment_s3_key         String?                              @db.VarChar(255)
+  related_task_id           Bytes?                               @db.Binary(16)
+  created_at                DateTime?                            @default(now()) @db.DateTime(0)
+  updated_at                DateTime?                            @default(now()) @db.DateTime(0)
+  deleted_at                DateTime?                            @db.DateTime(0)
+  pcs                       pcs                                  @relation(fields: [pc_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pc_maintenance_logs_ibfk_1")
+  users                     users?                               @relation(fields: [reported_by], references: [id], onUpdate: NoAction, map: "pc_maintenance_logs_ibfk_2")
+  tasks                     tasks?                               @relation(fields: [related_task_id], references: [id], onUpdate: NoAction, map: "pc_maintenance_logs_ibfk_3")
+  pc_maintenance_parts_used pc_maintenance_parts_used[]
+
+  @@index([pc_id, status, created_at(sort: Desc)], map: "idx_pc_status")
+  @@index([scheduled_date, status], map: "idx_scheduled")
+  @@index([maintenance_type, priority], map: "idx_type_priority")
+  @@index([related_task_id], map: "related_task_id")
+  @@index([reported_by], map: "reported_by")
+}
+
+model pc_maintenance_parts_used {
+  id                  Bytes               @id @db.Binary(16)
+  maintenance_log_id  Bytes               @db.Binary(16)
+  inventory_item_id   Bytes               @db.Binary(16)
+  quantity_used       Int?                @default(1) @db.UnsignedSmallInt
+  notes               String?             @db.VarChar(255)
+  created_at          DateTime?           @default(now()) @db.DateTime(0)
+  pc_maintenance_logs pc_maintenance_logs @relation(fields: [maintenance_log_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pc_maintenance_parts_used_ibfk_1")
+  pc_inventory_items  pc_inventory_items  @relation(fields: [inventory_item_id], references: [id], onUpdate: NoAction, map: "pc_maintenance_parts_used_ibfk_2")
+
+  @@unique([maintenance_log_id, inventory_item_id], map: "uk_maintenance_item")
+  @@index([inventory_item_id], map: "inventory_item_id")
+}
+
+model pc_metrics_logs {
+  id                   Bytes     @id @db.Binary(16)
+  pc_id                Bytes     @db.Binary(16)
+  logged_at            DateTime  @default(now()) @db.DateTime(0)
+  cpu_usage_percent    Decimal?  @db.Decimal(5, 2)
+  ram_used_gb          Decimal?  @db.Decimal(6, 2)
+  ram_total_gb         Decimal?  @db.Decimal(6, 2)
+  disk_used_gb         Decimal?  @db.Decimal(8, 2)
+  disk_total_gb        Decimal?  @db.Decimal(8, 2)
+  gpu_usage_percent    Decimal?  @db.Decimal(5, 2)
+  temperature_celsius  Decimal?  @db.Decimal(4, 1)
+  upload_speed_mbps    Decimal?  @db.Decimal(8, 2)
+  download_speed_mbps  Decimal?  @db.Decimal(8, 2)
+  latency_ms           Int?      @db.UnsignedSmallInt
+  packets_lost_percent Decimal?  @db.Decimal(4, 2)
+  is_online            Boolean?  @default(true)
+  public_ip            String?   @db.VarChar(45)
+  local_ip             String?   @db.VarChar(45)
+  mac_address          String?   @db.Char(17)
+  current_game_id      Bytes?    @db.Binary(16)
+  current_user_id      Bytes?    @db.Binary(16)
+  metadata             Json?
+  created_at           DateTime? @default(now()) @db.DateTime(0)
+  updated_at           DateTime? @default(now()) @db.DateTime(0)
+  pcs                  pcs       @relation(fields: [pc_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "pc_metrics_logs_ibfk_1")
+  games                games?    @relation(fields: [current_game_id], references: [id], onUpdate: NoAction, map: "pc_metrics_logs_ibfk_2")
+  users                users?    @relation(fields: [current_user_id], references: [id], onUpdate: NoAction, map: "pc_metrics_logs_ibfk_3")
+
+  @@index([current_game_id], map: "current_game_id")
+  @@index([current_user_id], map: "current_user_id")
+  @@index([cpu_usage_percent(sort: Desc)], map: "idx_high_usage")
+  @@index([upload_speed_mbps, download_speed_mbps], map: "idx_network")
+  @@index([is_online, pc_id], map: "idx_online_pcs")
+  @@index([pc_id, logged_at(sort: Desc)], map: "idx_pc_time")
+}
+
+model pc_rooms_zones {
+  id             Bytes     @id @db.Binary(16)
+  name           String    @db.VarChar(100)
+  slug           String?   @unique(map: "slug") @db.VarChar(100)
+  description    String?   @db.Text
+  capacity       Int?      @db.UnsignedSmallInt
+  is_active      Boolean?  @default(true)
+  priority       Int?      @default(0) @db.SmallInt
+  color_hex      String?   @db.VarChar(7)
+  image_s3_key   String?   @db.VarChar(255)
+  location_notes String?   @db.VarChar(255)
+  created_at     DateTime? @default(now()) @db.DateTime(0)
+  updated_at     DateTime? @default(now()) @db.DateTime(0)
+  deleted_at     DateTime? @db.DateTime(0)
+  pcs            pcs[]
+
+  @@index([name, is_active], map: "idx_name_active")
+  @@index([priority(sort: Desc)], map: "idx_priority")
+}
+
+model pc_statuses {
+  id          Bytes   @id @db.Binary(16)
+  name        String  @unique(map: "name") @db.VarChar(50)
+  description String? @db.TinyText
+  pcs         pcs[]
+}
+
+model pcs {
+  id                  Bytes                 @id @db.Binary(16)
+  name                String                @unique(map: "name") @db.VarChar(50)
+  status_id           Bytes                 @db.Binary(16)
+  config_id           Bytes?                @db.Binary(16)
+  room_zone_id        Bytes?                @db.Binary(16)
+  ip_address          String?               @db.VarChar(45)
+  mac_address         String?               @db.Char(17)
+  created_at          DateTime?             @default(now()) @db.DateTime(0)
+  updated_at          DateTime?             @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?             @db.DateTime(0)
+  pc_bookings         pc_bookings[]
+  pc_maintenance_logs pc_maintenance_logs[]
+  pc_metrics_logs     pc_metrics_logs[]
+  pc_statuses         pc_statuses           @relation(fields: [status_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "pcs_ibfk_1")
+  pc_configs          pc_configs?           @relation(fields: [config_id], references: [id], onUpdate: NoAction, map: "pcs_ibfk_2")
+  pc_rooms_zones      pc_rooms_zones?       @relation(fields: [room_zone_id], references: [id], onUpdate: NoAction, map: "pcs_ibfk_3")
+  play_sessions       play_sessions[]
+
+  @@index([config_id], map: "config_id")
+  @@index([room_zone_id], map: "room_zone_id")
+  @@index([status_id], map: "status_id")
+}
+
+model permissions {
+  id               Bytes              @id @db.Binary(16)
+  name             String             @unique(map: "name") @db.VarChar(100)
+  description      String?            @db.Text
+  created_at       DateTime?          @default(now()) @db.DateTime(0)
+  updated_at       DateTime?          @default(now()) @db.DateTime(0)
+  role_permissions role_permissions[]
+  user_permissions user_permissions[]
+}
+
+model play_session_payments {
+  id                    Bytes                              @id @db.Binary(16)
+  play_session_id       Bytes                              @db.Binary(16)
+  wallet_transaction_id Bytes                              @db.Binary(16)
+  booking_id            Bytes?                             @db.Binary(16)
+  amount_charged        Decimal                            @db.Decimal(15, 2)
+  payment_type          play_session_payments_payment_type
+  description           String?                            @db.VarChar(255)
+  charged_at            DateTime                           @default(now()) @db.DateTime(0)
+  is_final              Boolean?                           @default(false)
+  admin_notes           String?                            @db.Text
+  created_at            DateTime?                          @default(now()) @db.DateTime(0)
+  updated_at            DateTime?                          @default(now()) @db.DateTime(0)
+  deleted_at            DateTime?                          @db.DateTime(0)
+  play_sessions         play_sessions                      @relation(fields: [play_session_id], references: [id], onUpdate: NoAction, map: "play_session_payments_ibfk_1")
+  wallet_transactions   wallet_transactions                @relation(fields: [wallet_transaction_id], references: [id], onUpdate: NoAction, map: "play_session_payments_ibfk_2")
+  pc_bookings           pc_bookings?                       @relation(fields: [booking_id], references: [id], onUpdate: NoAction, map: "play_session_payments_ibfk_3")
+
+  @@index([booking_id], map: "booking_id")
+  @@index([play_session_id, charged_at], map: "idx_session_payments")
+  @@index([wallet_transaction_id], map: "idx_transaction_link")
+  @@index([payment_type, amount_charged], map: "idx_type_charged")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model play_sessions {
+  id                    Bytes                   @id @db.Binary(16)
+  pc_id                 Bytes                   @db.Binary(16)
+  user_id               Bytes                   @db.Binary(16)
+  game_id               Bytes?                  @db.Binary(16)
+  booking_id            Bytes?                  @db.Binary(16)
+  start_time            DateTime                @default(now()) @db.DateTime(0)
+  end_time              DateTime?               @db.DateTime(0)
+  duration_minutes      Int?                    @db.UnsignedInt
+  status                play_sessions_status?   @default(active)
+  applied_hourly_rate   Decimal?                @db.Decimal(10, 2)
+  notes                 String?                 @db.Text
+  created_at            DateTime?               @default(now()) @db.DateTime(0)
+  updated_at            DateTime?               @default(now()) @db.DateTime(0)
+  deleted_at            DateTime?               @db.DateTime(0)
+  game_reviews          game_reviews[]
+  play_session_payments play_session_payments[]
+  pcs                   pcs                     @relation(fields: [pc_id], references: [id], onUpdate: NoAction, map: "play_sessions_ibfk_1")
+  users                 users                   @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "play_sessions_ibfk_2")
+  games                 games?                  @relation(fields: [game_id], references: [id], onUpdate: NoAction, map: "play_sessions_ibfk_3")
+  pc_bookings           pc_bookings?            @relation(fields: [booking_id], references: [id], onUpdate: NoAction, map: "play_sessions_ibfk_4")
+
+  @@index([booking_id], map: "booking_id")
+  @@index([status, pc_id], map: "idx_active_sessions")
+  @@index([game_id, start_time], map: "idx_game_popularity")
+  @@index([pc_id, start_time(sort: Desc)], map: "idx_pc_history")
+  @@index([start_time, end_time], map: "idx_time_range")
+  @@index([user_id, start_time(sort: Desc)], map: "idx_user_history")
+  @@index([user_id, pc_id, start_time(sort: Desc)], map: "idx_user_pc_time")
+}
+
+model promotions_campaigns {
+  id                    Bytes                           @id @db.Binary(16)
+  name                  String                          @db.VarChar(150)
+  code                  String?                         @unique(map: "code") @db.VarChar(50)
+  description           String?                         @db.Text
+  promo_type            promotions_campaigns_promo_type
+  multiplier            Decimal?                        @default(1.00) @db.Decimal(5, 2)
+  bonus_amount          Decimal?                        @default(0.00) @db.Decimal(15, 2)
+  min_qualifying_amount Decimal?                        @default(0.00) @db.Decimal(15, 2)
+  applies_to            Json?
+  target_users          Json?
+  start_date            DateTime                        @db.DateTime(0)
+  end_date              DateTime?                       @db.DateTime(0)
+  max_uses_per_user     Int?                            @default(1) @db.UnsignedSmallInt
+  total_uses_limit      Int?                            @db.UnsignedInt
+  current_uses_count    Int?                            @default(0) @db.UnsignedInt
+  is_active             Boolean?                        @default(true)
+  created_by            Bytes?                          @db.Binary(16)
+  created_at            DateTime?                       @default(now()) @db.DateTime(0)
+  updated_at            DateTime?                       @default(now()) @db.DateTime(0)
+  deleted_at            DateTime?                       @db.DateTime(0)
+  users                 users?                          @relation(fields: [created_by], references: [id], onUpdate: NoAction, map: "promotions_campaigns_ibfk_1")
+
+  @@index([created_by], map: "created_by")
+  @@index([is_active, start_date, end_date], map: "idx_active_dates")
+  @@index([code], map: "idx_code")
+  @@index([start_date, end_date, is_active], map: "idx_dates_active")
+  @@index([promo_type, is_active], map: "idx_type_active")
+}
+
+model role_permissions {
+  id            Bytes       @id @db.Binary(16)
+  role_id       Bytes       @db.Binary(16)
+  permission_id Bytes       @db.Binary(16)
+  allowed       Boolean?    @default(true)
+  created_at    DateTime?   @default(now()) @db.DateTime(0)
+  updated_at    DateTime?   @default(now()) @db.DateTime(0)
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "role_permissions_ibfk_1")
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "role_permissions_ibfk_2")
+
+  @@unique([role_id, permission_id], map: "uk_role_perm")
+  @@index([permission_id], map: "permission_id")
+}
+
+model roles {
+  id                Bytes               @id @db.Binary(16)
+  name              String              @unique(map: "name") @db.VarChar(50)
+  description       String?             @db.Text
+  created_at        DateTime?           @default(now()) @db.DateTime(0)
+  updated_at        DateTime?           @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?           @db.DateTime(0)
+  api_access_tokens api_access_tokens[]
+  role_permissions  role_permissions[]
+  users             users[]
+}
+
+model router_metrics_logs {
+  id                      Bytes     @id @db.Binary(16)
+  logged_at               DateTime  @default(now()) @db.DateTime(0)
+  total_upload_mbps       Decimal?  @db.Decimal(10, 2)
+  total_download_mbps     Decimal?  @db.Decimal(10, 2)
+  peak_upload_mbps        Decimal?  @db.Decimal(10, 2)
+  peak_download_mbps      Decimal?  @db.Decimal(10, 2)
+  average_latency_ms      Int?      @db.UnsignedSmallInt
+  max_latency_ms          Int?      @db.UnsignedSmallInt
+  packet_loss_percent     Decimal?  @db.Decimal(5, 2)
+  router_uptime_seconds   BigInt?   @db.UnsignedBigInt
+  is_router_online        Boolean?  @default(true)
+  wan_ip                  String?   @db.VarChar(45)
+  connection_type         String?   @db.VarChar(50)
+  active_pcs_count        Int?      @db.UnsignedSmallInt
+  online_pcs_count        Int?      @db.UnsignedSmallInt
+  total_bandwidth_used_gb Decimal?  @db.Decimal(12, 2)
+  metadata                Json?
+  created_at              DateTime? @default(now()) @db.DateTime(0)
+  updated_at              DateTime? @default(now()) @db.DateTime(0)
+}
+
+model sponsors {
+  id                   Bytes                  @id @db.Binary(16)
+  name                 String                 @db.VarChar(150)
+  slug                 String?                @unique(map: "slug") @db.VarChar(150)
+  description          String?                @db.Text
+  logo_s3_key          String?                @db.VarChar(255)
+  website_url          String?                @db.VarChar(255)
+  contact_email        String?                @db.VarChar(150)
+  contact_phone        String?                @db.VarChar(50)
+  sponsor_type         sponsors_sponsor_type? @default(general)
+  status               sponsors_status?       @default(active)
+  contribution_amount  Decimal?               @default(0.00) @db.Decimal(15, 2)
+  contribution_details String?                @db.Text
+  contract_start       DateTime?              @db.Date
+  contract_end         DateTime?              @db.Date
+  notes                String?                @db.Text
+  created_at           DateTime?              @default(now()) @db.DateTime(0)
+  updated_at           DateTime?              @default(now()) @db.DateTime(0)
+  deleted_at           DateTime?              @db.DateTime(0)
+
+  @@index([status], map: "idx_active")
+  @@index([name, sponsor_type], map: "idx_name_type")
+  @@index([status, contract_start, contract_end], map: "idx_status_dates")
+}
+
+model support_messages {
+  id                Bytes                        @id @db.Binary(16)
+  ticket_id         Bytes                        @db.Binary(16)
+  sender_id         Bytes                        @db.Binary(16)
+  sender_type       support_messages_sender_type
+  message_text      String                       @db.Text
+  is_internal       Boolean?                     @default(false)
+  attachment_s3_key String?                      @db.VarChar(255)
+  attachment_name   String?                      @db.VarChar(200)
+  attachment_type   String?                      @db.VarChar(100)
+  read_at           DateTime?                    @db.DateTime(0)
+  created_at        DateTime?                    @default(now()) @db.DateTime(0)
+  updated_at        DateTime?                    @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?                    @db.DateTime(0)
+  support_tickets   support_tickets              @relation(fields: [ticket_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "support_messages_ibfk_1")
+  users             users                        @relation(fields: [sender_id], references: [id], onUpdate: NoAction, map: "support_messages_ibfk_2")
+
+  @@index([ticket_id, created_at], map: "idx_ticket_time")
+  @@index([ticket_id, sender_type, read_at], map: "idx_unread_staff")
+  @@index([ticket_id, sender_type], map: "idx_user_messages")
+  @@index([sender_id], map: "sender_id")
+}
+
+model support_tickets {
+  id                                       Bytes                     @id @db.Binary(16)
+  user_id                                  Bytes                     @db.Binary(16)
+  subject                                  String                    @db.VarChar(200)
+  description                              String                    @db.Text
+  category                                 support_tickets_category? @default(general)
+  priority                                 support_tickets_priority? @default(medium)
+  status                                   support_tickets_status?   @default(open)
+  assigned_to                              Bytes?                    @db.Binary(16)
+  resolved_at                              DateTime?                 @db.DateTime(0)
+  resolution_notes                         String?                   @db.Text
+  created_at                               DateTime?                 @default(now()) @db.DateTime(0)
+  updated_at                               DateTime?                 @default(now()) @db.DateTime(0)
+  deleted_at                               DateTime?                 @db.DateTime(0)
+  support_messages                         support_messages[]
+  users_support_tickets_user_idTousers     users                     @relation("support_tickets_user_idTousers", fields: [user_id], references: [id], onUpdate: NoAction, map: "support_tickets_ibfk_1")
+  users_support_tickets_assigned_toTousers users?                    @relation("support_tickets_assigned_toTousers", fields: [assigned_to], references: [id], onUpdate: NoAction, map: "support_tickets_ibfk_2")
+
+  @@index([assigned_to, status], map: "idx_assigned_open")
+  @@index([status, priority, created_at], map: "idx_status_priority")
+  @@index([user_id, created_at(sort: Desc)], map: "idx_user_tickets")
+}
+
+model tasks {
+  id                             Bytes                 @id @db.Binary(16)
+  title                          String                @db.VarChar(200)
+  description                    String?               @db.Text
+  assigned_by                    Bytes                 @db.Binary(16)
+  assigned_to                    Bytes?                @db.Binary(16)
+  related_role                   String?               @db.VarChar(50)
+  priority                       tasks_priority?       @default(medium)
+  status                         tasks_status?         @default(open)
+  due_date                       DateTime?             @db.DateTime(0)
+  completed_at                   DateTime?             @db.DateTime(0)
+  completion_notes               String?               @db.Text
+  related_entity_type            String?               @db.VarChar(50)
+  related_entity_id              Bytes?                @db.Binary(16)
+  attachment_s3_key              String?               @db.VarChar(255)
+  created_at                     DateTime?             @default(now()) @db.DateTime(0)
+  updated_at                     DateTime?             @default(now()) @db.DateTime(0)
+  deleted_at                     DateTime?             @db.DateTime(0)
+  pc_maintenance_logs            pc_maintenance_logs[]
+  users_tasks_assigned_byTousers users                 @relation("tasks_assigned_byTousers", fields: [assigned_by], references: [id], onUpdate: NoAction, map: "tasks_ibfk_1")
+  users_tasks_assigned_toTousers users?                @relation("tasks_assigned_toTousers", fields: [assigned_to], references: [id], onUpdate: NoAction, map: "tasks_ibfk_2")
+
+  @@index([assigned_to, status, due_date], map: "idx_assigned_status")
+  @@index([assigned_by, created_at(sort: Desc)], map: "idx_created_by")
+  @@index([priority, due_date], map: "idx_priority_due")
+  @@index([related_entity_type, related_entity_id], map: "idx_related_entity")
+}
+
+model tournament_matches {
+  id                                                                                  Bytes                      @id @db.Binary(16)
+  tournament_id                                                                       Bytes                      @db.Binary(16)
+  participant1_id                                                                     Bytes?                     @db.Binary(16)
+  participant2_id                                                                     Bytes?                     @db.Binary(16)
+  round_number                                                                        Int?                       @db.UnsignedSmallInt
+  match_number                                                                        Int?                       @db.UnsignedSmallInt
+  bracket_position                                                                    String?                    @db.VarChar(50)
+  best_of                                                                             Int?                       @default(1) @db.UnsignedTinyInt
+  start_time                                                                          DateTime?                  @db.DateTime(0)
+  end_time                                                                            DateTime?                  @db.DateTime(0)
+  status                                                                              tournament_matches_status? @default(scheduled)
+  winner_id                                                                           Bytes?                     @db.Binary(16)
+  score                                                                               String?                    @db.VarChar(100)
+  is_walkover                                                                         Boolean?                   @default(false)
+  stream_url                                                                          String?                    @db.VarChar(255)
+  notes                                                                               String?                    @db.Text
+  created_at                                                                          DateTime?                  @default(now()) @db.DateTime(0)
+  updated_at                                                                          DateTime?                  @default(now()) @db.DateTime(0)
+  deleted_at                                                                          DateTime?                  @db.DateTime(0)
+  tournaments                                                                         tournaments                @relation(fields: [tournament_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "tournament_matches_ibfk_1")
+  tournament_participants_tournament_matches_participant1_idTotournament_participants tournament_participants?   @relation("tournament_matches_participant1_idTotournament_participants", fields: [participant1_id], references: [id], onUpdate: NoAction, map: "tournament_matches_ibfk_2")
+  tournament_participants_tournament_matches_participant2_idTotournament_participants tournament_participants?   @relation("tournament_matches_participant2_idTotournament_participants", fields: [participant2_id], references: [id], onUpdate: NoAction, map: "tournament_matches_ibfk_3")
+  tournament_participants_tournament_matches_winner_idTotournament_participants       tournament_participants?   @relation("tournament_matches_winner_idTotournament_participants", fields: [winner_id], references: [id], onUpdate: NoAction, map: "tournament_matches_ibfk_4")
+
+  @@index([participant1_id], map: "idx_participant_matches")
+  @@index([participant2_id], map: "idx_participant_matches2")
+  @@index([tournament_id, status], map: "idx_status")
+  @@index([tournament_id, round_number, match_number], map: "idx_tournament_round")
+  @@index([winner_id], map: "winner_id")
+}
+
+model tournament_participants {
+  id                                                                             Bytes                           @id @db.Binary(16)
+  tournament_id                                                                  Bytes                           @db.Binary(16)
+  user_id                                                                        Bytes                           @db.Binary(16)
+  team_name                                                                      String?                         @db.VarChar(100)
+  status                                                                         tournament_participants_status? @default(pending)
+  entry_fee_paid                                                                 Boolean?                        @default(false)
+  seed                                                                           Int?                            @db.UnsignedSmallInt
+  registration_time                                                              DateTime?                       @default(now()) @db.DateTime(0)
+  check_in_time                                                                  DateTime?                       @db.DateTime(0)
+  notes                                                                          String?                         @db.Text
+  created_at                                                                     DateTime?                       @default(now()) @db.DateTime(0)
+  updated_at                                                                     DateTime?                       @default(now()) @db.DateTime(0)
+  deleted_at                                                                     DateTime?                       @db.DateTime(0)
+  tournament_matches_tournament_matches_participant1_idTotournament_participants tournament_matches[]            @relation("tournament_matches_participant1_idTotournament_participants")
+  tournament_matches_tournament_matches_participant2_idTotournament_participants tournament_matches[]            @relation("tournament_matches_participant2_idTotournament_participants")
+  tournament_matches_tournament_matches_winner_idTotournament_participants       tournament_matches[]            @relation("tournament_matches_winner_idTotournament_participants")
+  tournaments                                                                    tournaments                     @relation(fields: [tournament_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "tournament_participants_ibfk_1")
+  users                                                                          users                           @relation(fields: [user_id], references: [id], onUpdate: NoAction, map: "tournament_participants_ibfk_2")
+
+  @@unique([tournament_id, user_id], map: "uk_participant")
+  @@index([tournament_id, status], map: "idx_tournament_status")
+  @@index([user_id, tournament_id], map: "idx_user_tournaments")
+}
+
+model tournaments {
+  id                      Bytes                     @id @db.Binary(16)
+  title                   String                    @db.VarChar(200)
+  slug                    String                    @unique(map: "slug") @db.VarChar(200)
+  game_id                 Bytes?                    @db.Binary(16)
+  organizer_id            Bytes?                    @db.Binary(16)
+  start_date              DateTime                  @db.DateTime(0)
+  end_date                DateTime?                 @db.DateTime(0)
+  registration_start      DateTime?                 @db.DateTime(0)
+  registration_end        DateTime?                 @db.DateTime(0)
+  max_participants        Int?                      @db.UnsignedInt
+  format                  String?                   @db.VarChar(100)
+  prize_pool              Decimal?                  @default(0.00) @db.Decimal(15, 2)
+  prize_description       String?                   @db.Text
+  status                  tournaments_status?       @default(draft)
+  is_public               Boolean?                  @default(true)
+  cover_image_s3_key      String?                   @db.VarChar(255)
+  rules_text              String?                   @db.Text
+  created_at              DateTime?                 @default(now()) @db.DateTime(0)
+  updated_at              DateTime?                 @default(now()) @db.DateTime(0)
+  deleted_at              DateTime?                 @db.DateTime(0)
+  tournament_matches      tournament_matches[]
+  tournament_participants tournament_participants[]
+  games                   games?                    @relation(fields: [game_id], references: [id], onUpdate: NoAction, map: "tournaments_ibfk_1")
+  users                   users?                    @relation(fields: [organizer_id], references: [id], onUpdate: NoAction, map: "tournaments_ibfk_2")
+
+  @@index([game_id], map: "idx_game")
+  @@index([slug], map: "idx_slug")
+  @@index([status, start_date], map: "idx_status_date")
+  @@index([organizer_id], map: "organizer_id")
+}
+
+model transaction_providers {
+  id                  Bytes                 @id @db.Binary(16)
+  name                String                @unique(map: "name") @db.VarChar(100)
+  description         String?               @db.TinyText
+  wallet_transactions wallet_transactions[]
+}
+
+model user_loyalty_points {
+  id                Bytes           @id @db.Binary(16)
+  user_id           Bytes           @unique(map: "user_id") @db.Binary(16)
+  current_balance   Int?            @default(0) @db.UnsignedInt
+  lifetime_earned   Int?            @default(0) @db.UnsignedInt
+  lifetime_redeemed Int?            @default(0) @db.UnsignedInt
+  current_tier_id   Bytes?          @db.Binary(16)
+  tier_expires_at   DateTime?       @db.DateTime(0)
+  last_earned_at    DateTime?       @db.DateTime(0)
+  created_at        DateTime?       @default(now()) @db.DateTime(0)
+  updated_at        DateTime?       @default(now()) @db.DateTime(0)
+  deleted_at        DateTime?       @db.DateTime(0)
+  users             users           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_loyalty_points_ibfk_1")
+  loyalty_levels    loyalty_levels? @relation(fields: [current_tier_id], references: [id], onUpdate: NoAction, map: "user_loyalty_points_ibfk_2")
+
+  @@index([current_tier_id], map: "current_tier_id")
+  @@index([current_balance(sort: Desc), current_tier_id], map: "idx_balance_tier")
+  @@index([user_id, current_tier_id], map: "idx_user_tier")
+}
+
+model user_notifications {
+  id                  Bytes                                @id @db.Binary(16)
+  user_id             Bytes                                @db.Binary(16)
+  notification_type   user_notifications_notification_type
+  title               String                               @db.VarChar(150)
+  message             String                               @db.Text
+  is_read             Boolean?                             @default(false)
+  read_at             DateTime?                            @db.DateTime(0)
+  priority            user_notifications_priority?         @default(medium)
+  action_url          String?                              @db.VarChar(255)
+  related_entity_type String?                              @db.VarChar(50)
+  related_entity_id   Bytes?                               @db.Binary(16)
+  expires_at          DateTime?                            @db.DateTime(0)
+  created_at          DateTime?                            @default(now()) @db.DateTime(0)
+  updated_at          DateTime?                            @default(now()) @db.DateTime(0)
+  deleted_at          DateTime?                            @db.DateTime(0)
+  users               users                                @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_notifications_ibfk_1")
+
+  @@index([related_entity_type, related_entity_id], map: "idx_related_entity")
+  @@index([user_id, notification_type, created_at(sort: Desc)], map: "idx_user_type")
+  @@index([user_id, is_read, created_at(sort: Desc)], map: "idx_user_unread")
+}
+
+model user_permissions {
+  id            Bytes       @id @db.Binary(16)
+  user_id       Bytes       @db.Binary(16)
+  permission_id Bytes       @db.Binary(16)
+  allowed       Boolean?    @default(true)
+  context       Json?
+  created_at    DateTime?   @default(now()) @db.DateTime(0)
+  updated_at    DateTime?   @default(now()) @db.DateTime(0)
+  users         users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_permissions_ibfk_1")
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_permissions_ibfk_2")
+
+  @@unique([user_id, permission_id], map: "uk_user_perm")
+  @@index([permission_id], map: "permission_id")
+}
+
+model user_providers {
+  id               Bytes     @id @db.Binary(16)
+  user_id          Bytes     @db.Binary(16)
+  provider         String    @db.VarChar(50)
+  provider_user_id String    @db.VarChar(100)
+  password_hash    String?   @db.VarChar(255)
+  access_token     String?   @db.Text
+  refresh_token    String?   @db.Text
+  created_at       DateTime? @default(now()) @db.DateTime(0)
+  updated_at       DateTime? @default(now()) @db.DateTime(0)
+  users            users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_providers_ibfk_1")
+
+  @@unique([provider, provider_user_id], map: "uk_provider_link")
+  @@index([user_id], map: "user_id")
+}
+
+model user_referrals {
+  id                                      Bytes                       @id @db.Binary(16)
+  referrer_id                             Bytes                       @db.Binary(16)
+  referred_id                             Bytes?                      @db.Binary(16)
+  referral_code                           String                      @unique(map: "referral_code") @db.VarChar(20)
+  referral_link                           String?                     @db.VarChar(255)
+  status                                  user_referrals_status?      @default(pending)
+  reward_type                             user_referrals_reward_type? @default(points)
+  referrer_reward                         Decimal?                    @default(0.00) @db.Decimal(15, 2)
+  referred_reward                         Decimal?                    @default(0.00) @db.Decimal(15, 2)
+  qualified_at                            DateTime?                   @db.DateTime(0)
+  rewarded_at                             DateTime?                   @db.DateTime(0)
+  expires_at                              DateTime?                   @db.DateTime(0)
+  created_at                              DateTime?                   @default(now()) @db.DateTime(0)
+  updated_at                              DateTime?                   @default(now()) @db.DateTime(0)
+  deleted_at                              DateTime?                   @db.DateTime(0)
+  users_user_referrals_referrer_idTousers users                       @relation("user_referrals_referrer_idTousers", fields: [referrer_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_referrals_ibfk_1")
+  users_user_referrals_referred_idTousers users?                      @relation("user_referrals_referred_idTousers", fields: [referred_id], references: [id], onUpdate: NoAction, map: "user_referrals_ibfk_2")
+
+  @@index([referral_code], map: "idx_referral_code")
+  @@index([referrer_id, status], map: "idx_referrer_status")
+  @@index([status, qualified_at], map: "idx_status_qualified")
+  @@index([referred_id], map: "referred_id")
+}
+
+model users {
+  id                                                          Bytes                     @id @db.Binary(16)
+  role_id                                                     Bytes?                    @db.Binary(16)
+  username                                                    String?                   @unique(map: "username") @db.VarChar(50)
+  email                                                       String                    @unique(map: "email") @db.VarChar(100)
+  name                                                        String?                   @db.VarChar(100)
+  last_login                                                  DateTime?                 @db.DateTime(0)
+  last_active_at                                              DateTime?                 @db.DateTime(0)
+  created_at                                                  DateTime?                 @default(now()) @db.DateTime(0)
+  updated_at                                                  DateTime?                 @default(now()) @db.DateTime(0)
+  deleted_at                                                  DateTime?                 @db.DateTime(0)
+  announcements                                               announcements[]
+  api_access_tokens_api_access_tokens_user_idTousers          api_access_tokens[]       @relation("api_access_tokens_user_idTousers")
+  api_access_tokens_api_access_tokens_created_byTousers       api_access_tokens[]       @relation("api_access_tokens_created_byTousers")
+  game_reviews_game_reviews_user_idTousers                    game_reviews[]            @relation("game_reviews_user_idTousers")
+  game_reviews_game_reviews_moderated_byTousers               game_reviews[]            @relation("game_reviews_moderated_byTousers")
+  loyalty_transactions_loyalty_transactions_user_idTousers    loyalty_transactions[]    @relation("loyalty_transactions_user_idTousers")
+  loyalty_transactions_loyalty_transactions_created_byTousers loyalty_transactions[]    @relation("loyalty_transactions_created_byTousers")
+  pc_bookings                                                 pc_bookings[]
+  pc_config_price_history                                     pc_config_price_history[]
+  pc_maintenance_logs                                         pc_maintenance_logs[]
+  pc_metrics_logs                                             pc_metrics_logs[]
+  play_sessions                                               play_sessions[]
+  promotions_campaigns                                        promotions_campaigns[]
+  support_messages                                            support_messages[]
+  support_tickets_support_tickets_user_idTousers              support_tickets[]         @relation("support_tickets_user_idTousers")
+  support_tickets_support_tickets_assigned_toTousers          support_tickets[]         @relation("support_tickets_assigned_toTousers")
+  tasks_tasks_assigned_byTousers                              tasks[]                   @relation("tasks_assigned_byTousers")
+  tasks_tasks_assigned_toTousers                              tasks[]                   @relation("tasks_assigned_toTousers")
+  tournament_participants                                     tournament_participants[]
+  tournaments                                                 tournaments[]
+  user_loyalty_points                                         user_loyalty_points?
+  user_notifications                                          user_notifications[]
+  user_permissions                                            user_permissions[]
+  user_providers                                              user_providers[]
+  user_referrals_user_referrals_referrer_idTousers            user_referrals[]          @relation("user_referrals_referrer_idTousers")
+  user_referrals_user_referrals_referred_idTousers            user_referrals[]          @relation("user_referrals_referred_idTousers")
+  roles                                                       roles?                    @relation(fields: [role_id], references: [id], onUpdate: NoAction, map: "users_ibfk_1")
+  wallets                                                     wallets?
+
+  @@index([role_id], map: "role_id")
+}
+
+model wallet_transactions {
+  id                      Bytes                       @id @db.Binary(16)
+  wallet_id               Bytes                       @db.Binary(16)
+  transaction_provider_id Bytes?                      @db.Binary(16)
+  provider_transaction_id String?                     @db.VarChar(100)
+  type                    wallet_transactions_type
+  amount                  Decimal                     @db.Decimal(15, 2)
+  status                  wallet_transactions_status? @default(pending)
+  description             String?                     @db.Text
+  invoice_id              String?                     @db.VarChar(100)
+  terminal_id             String?                     @db.VarChar(100)
+  callback_url            String?                     @db.VarChar(255)
+  currency                String?                     @default("IRR") @db.VarChar(10)
+  created_at              DateTime?                   @default(now()) @db.DateTime(0)
+  updated_at              DateTime?                   @default(now()) @db.DateTime(0)
+  play_session_payments   play_session_payments[]
+  wallets                 wallets                     @relation(fields: [wallet_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "wallet_transactions_ibfk_1")
+  transaction_providers   transaction_providers?      @relation(fields: [transaction_provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "wallet_transactions_ibfk_2")
+
+  @@index([wallet_id, type, created_at(sort: Desc)], map: "idx_wallet_type_time")
+  @@index([transaction_provider_id], map: "transaction_provider_id")
+}
+
+model wallets {
+  id                  Bytes                 @id @db.Binary(16)
+  user_id             Bytes                 @unique(map: "user_id") @db.Binary(16)
+  balance             Decimal?              @default(0.00) @db.Decimal(15, 2)
+  currency            String?               @default("IRR") @db.VarChar(10)
+  created_at          DateTime?             @default(now()) @db.DateTime(0)
+  updated_at          DateTime?             @default(now()) @db.DateTime(0)
+  wallet_transactions wallet_transactions[]
+  users               users                 @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "wallets_ibfk_1")
+}
+
+enum pc_inventory_items_category {
+  gpu
+  cpu
+  ram
+  storage
+  motherboard
+  psu
+  monitor
+  keyboard
+  mouse
+  headset
+  case
+  cooling
+  other
+}
+
+enum user_notifications_notification_type {
+  booking
+  tournament
+  wallet
+  support
+  task
+  announcement
+  system
+  achievement
+  other
+}
+
+enum loyalty_transactions_transaction_type {
+  earn_session
+  earn_topup
+  earn_tournament
+  earn_review
+  earn_referral
+  redeem_free_time
+  redeem_discount
+  redeem_wallet
+  adjustment
+  expired
+}
+
+enum pc_maintenance_logs_maintenance_type {
+  cleaning
+  hardware_repair
+  software_update
+  inspection
+  upgrade
+  issue_report
+  other
+}
+
+enum support_messages_sender_type {
+  user
+  staff
+}
+
+enum announcements_announcement_type {
+  info
+  promotion
+  event
+  maintenance
+  update
+  urgent
+}
+
+enum promotions_campaigns_promo_type {
+  points_multiplier
+  wallet_bonus
+  free_session_time
+  discount_percent
+  fixed_credit
+  game_unlock
+  other
+}
+
+enum support_tickets_category {
+  account
+  booking_pc
+  payment
+  tournament
+  technical_pc
+  general
+  feedback
+}
+
+enum tournament_participants_status {
+  pending
+  confirmed
+  checked_in
+  disqualified
+  withdrawn
+}
+
+enum wallet_transactions_type {
+  deposit
+  payment
+  refund
+  adjustment
+}
+
+enum announcements_priority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum pc_bookings_status {
+  booked
+  active
+  completed
+  cancelled
+  no_show
+}
+
+enum pc_maintenance_logs_status {
+  open
+  in_progress
+  completed
+  cancelled
+  deferred
+}
+
+enum play_session_payments_payment_type {
+  prepaid_booking
+  postpaid_session
+  refund_partial
+  refund_full
+  adjustment
+}
+
+enum support_tickets_priority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum user_referrals_status {
+  pending
+  signed_up
+  qualified
+  rewarded
+  expired
+  cancelled
+}
+
+enum pc_maintenance_logs_priority {
+  low
+  medium
+  high
+  critical
+}
+
+enum support_tickets_status {
+  open
+  in_progress
+  waiting_user
+  resolved
+  closed
+  reopened
+}
+
+enum tasks_priority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum user_referrals_reward_type {
+  points
+  wallet_credit
+  free_session
+}
+
+enum wallet_transactions_status {
+  pending
+  completed
+  failed
+  cancelled
+}
+
+enum tasks_status {
+  open
+  in_progress
+  on_hold
+  completed
+  cancelled
+  rejected
+}
+
+enum user_notifications_priority {
+  low
+  medium
+  high
+}
+
+enum game_reviews_status {
+  pending
+  approved
+  rejected
+  hidden
+}
+
+enum play_sessions_status {
+  active
+  completed
+  cancelled
+  aborted
+}
+
+enum sponsors_sponsor_type {
+  tournament
+  general
+  promotion
+  hardware
+  other
+}
+
+enum sponsors_status {
+  active
+  inactive
+  expired
+  pending
+}
+
+enum tournament_matches_status {
+  scheduled
+  in_progress
+  completed
+  cancelled
+  no_show
+  forfeit
+}
+
+enum audit_logs_severity {
+  info
+  warning
+  critical
+}
+
+enum api_access_tokens_token_type {
+  personal
+  service
+  integration
+  temporary
+}
+
+enum pc_inventory_items_status {
+  available
+  in_use
+  reserved
+  defective
+  disposed
+}
+
+enum tournaments_status {
+  draft
+  registration_open
+  registration_closed
+  in_progress
+  completed
+  cancelled
+}
